@@ -61,6 +61,7 @@ import { ShadowCheckpointService } from "../../services/checkpoints/ShadowCheckp
 import { CodeIndexManager } from "../../services/code-index/manager"
 import type { IndexProgressUpdate } from "../../services/code-index/interfaces/manager"
 import { MdmService } from "../../services/mdm/MdmService"
+import { updateUsageTracking, getUsageSummary } from "../../services/usage-tracking"
 
 import { fileExistsAtPath } from "../../utils/fs"
 import { setTtsEnabled, setTtsSpeed } from "../../utils/tts"
@@ -620,6 +621,21 @@ export class ClineProvider
 
 		// If the extension is starting a new session, clear previous task state.
 		await this.removeClineFromStack()
+
+		// Send initial state to webview including async usage data loading
+		await this.postStateToWebview()
+
+		// Manually trigger usage tracking update if we have task history to ensure persistent data is up to date
+		const currentTaskHistory = this.getGlobalState("taskHistory") ?? []
+		if (currentTaskHistory.length > 0) {
+			try {
+				await updateUsageTracking(currentTaskHistory)
+				// Reload and send updated usage data
+				setTimeout(() => this.loadPersistentUsageDataAsync(), 1000)
+			} catch (error) {
+				console.error("[ClineProvider] Failed to update usage tracking:", error)
+			}
+		}
 
 		this.log("Webview view resolved")
 	}
@@ -1421,6 +1437,16 @@ export class ClineProvider
 		const taskHistory = this.getGlobalState("taskHistory") ?? []
 		const updatedTaskHistory = taskHistory.filter((task) => task.id !== id)
 		await this.updateGlobalState("taskHistory", updatedTaskHistory)
+
+		// Update persistent usage tracking to mark task as deleted
+		try {
+			await updateUsageTracking(updatedTaskHistory)
+		} catch (error) {
+			this.log(
+				`Failed to update usage tracking for deleted task: ${error instanceof Error ? error.message : String(error)}`,
+			)
+		}
+
 		await this.postStateToWebview()
 	}
 
@@ -1428,9 +1454,43 @@ export class ClineProvider
 		const state = await this.getStateToPostToWebview()
 		this.postMessageToWebview({ type: "state", state })
 
+		// Load persistent usage data asynchronously after main state is sent
+		this.loadPersistentUsageDataAsync()
+
 		// Check MDM compliance and send user to account tab if not compliant
 		if (!this.checkMdmCompliance()) {
 			await this.postMessageToWebview({ type: "action", action: "accountButtonClicked" })
+		}
+	}
+
+	/**
+	 * Asynchronously loads and sends persistent usage data to the webview
+	 * This runs independently of the main state loading to improve performance
+	 */
+	private async loadPersistentUsageDataAsync(): Promise<void> {
+		try {
+			console.log("[ClineProvider] Loading persistent usage data...")
+
+			// Get both all workspaces and current workspace data
+			const [allWorkspacesData, currentWorkspaceData] = await Promise.all([
+				getUsageSummary(), // All workspaces
+				getUsageSummary(this.cwd), // Current workspace only
+			])
+
+			console.log("[ClineProvider] Usage data loaded:", { allWorkspacesData, currentWorkspaceData })
+
+			this.postMessageToWebview({
+				type: "persistentUsageData",
+				persistentUsageData: {
+					allWorkspaces: allWorkspacesData,
+					currentWorkspace: currentWorkspaceData,
+					currentWorkspacePath: this.cwd,
+				},
+			})
+			console.log("[ClineProvider] Sent persistentUsageData message to webview")
+		} catch (error) {
+			console.error("[ClineProvider] Failed to get usage summary:", error)
+			this.log(`Failed to get usage summary: ${error instanceof Error ? error.message : String(error)}`)
 		}
 	}
 
@@ -1957,6 +2017,14 @@ export class ClineProvider
 		}
 
 		await this.updateGlobalState("taskHistory", history)
+
+		// Update persistent usage tracking
+		try {
+			await updateUsageTracking(history)
+		} catch (error) {
+			this.log(`Failed to update usage tracking: ${error instanceof Error ? error.message : String(error)}`)
+		}
+
 		return history
 	}
 

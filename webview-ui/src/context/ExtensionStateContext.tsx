@@ -147,6 +147,45 @@ export interface ExtensionStateContextType extends ExtensionState {
 	setMaxDiagnosticMessages: (value: number) => void
 	includeTaskHistoryInEnhance?: boolean
 	setIncludeTaskHistoryInEnhance: (value: boolean) => void
+	persistentUsageData?: {
+		allWorkspaces: {
+			totalCost: number
+			totalInputTokens: number
+			totalOutputTokens: number
+			totalCacheWrites: number
+			totalCacheReads: number
+			modeBreakdown: Record<
+				string,
+				{
+					totalCost: number
+					totalInputTokens: number
+					totalOutputTokens: number
+					totalCacheWrites: number
+					totalCacheReads: number
+					taskCount: number
+				}
+			>
+		}
+		currentWorkspace: {
+			totalCost: number
+			totalInputTokens: number
+			totalOutputTokens: number
+			totalCacheWrites: number
+			totalCacheReads: number
+			modeBreakdown: Record<
+				string,
+				{
+					totalCost: number
+					totalInputTokens: number
+					totalOutputTokens: number
+					totalCacheWrites: number
+					totalCacheReads: number
+					taskCount: number
+				}
+			>
+		}
+		currentWorkspacePath: string
+	} | null
 }
 
 export const ExtensionStateContext = createContext<ExtensionStateContextType | undefined>(undefined)
@@ -266,6 +305,45 @@ export const ExtensionStateContextProvider: React.FC<{ children: React.ReactNode
 		global: {},
 	})
 	const [includeTaskHistoryInEnhance, setIncludeTaskHistoryInEnhance] = useState(false)
+	const [persistentUsageData, setPersistentUsageData] = useState<{
+		allWorkspaces: {
+			totalCost: number
+			totalInputTokens: number
+			totalOutputTokens: number
+			totalCacheWrites: number
+			totalCacheReads: number
+			modeBreakdown: Record<
+				string,
+				{
+					totalCost: number
+					totalInputTokens: number
+					totalOutputTokens: number
+					totalCacheWrites: number
+					totalCacheReads: number
+					taskCount: number
+				}
+			>
+		}
+		currentWorkspace: {
+			totalCost: number
+			totalInputTokens: number
+			totalOutputTokens: number
+			totalCacheWrites: number
+			totalCacheReads: number
+			modeBreakdown: Record<
+				string,
+				{
+					totalCost: number
+					totalInputTokens: number
+					totalOutputTokens: number
+					totalCacheWrites: number
+					totalCacheReads: number
+					taskCount: number
+				}
+			>
+		}
+		currentWorkspacePath: string
+	} | null>(null)
 
 	const setListApiConfigMeta = useCallback(
 		(value: ProviderSettingsEntry[]) => setState((prevState) => ({ ...prevState, listApiConfigMeta: value })),
@@ -366,6 +444,22 @@ export const ExtensionStateContextProvider: React.FC<{ children: React.ReactNode
 					}
 					if (message.marketplaceInstalledMetadata !== undefined) {
 						setMarketplaceInstalledMetadata(message.marketplaceInstalledMetadata)
+					}
+					break
+				}
+				case "persistentUsageData": {
+					console.log(
+						"[ExtensionStateContext] Received persistentUsageData message:",
+						message.persistentUsageData,
+					)
+					if (message.persistentUsageData) {
+						setPersistentUsageData(message.persistentUsageData)
+						console.log(
+							"[ExtensionStateContext] Set persistentUsageData state:",
+							message.persistentUsageData,
+						)
+					} else {
+						console.log("[ExtensionStateContext] persistentUsageData message was empty")
 					}
 					break
 				}
@@ -517,6 +611,7 @@ export const ExtensionStateContextProvider: React.FC<{ children: React.ReactNode
 		},
 		includeTaskHistoryInEnhance,
 		setIncludeTaskHistoryInEnhance,
+		persistentUsageData,
 	}
 
 	return <ExtensionStateContext.Provider value={contextValue}>{children}</ExtensionStateContext.Provider>
