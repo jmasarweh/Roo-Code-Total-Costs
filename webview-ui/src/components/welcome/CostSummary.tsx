@@ -1,11 +1,9 @@
 import React, { useState } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
-import { useAppTranslation } from "@/i18n/TranslationContext"
 
 type FilterView = "all" | "current"
 
 const CostSummary: React.FC = () => {
-	const { t } = useAppTranslation()
 	const { persistentUsageData } = useExtensionState()
 	const [filterView, setFilterView] = useState<FilterView>("current")
 
