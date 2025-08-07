@@ -121,6 +121,7 @@ export interface ExtensionMessage {
 		| "showEditMessageDialog"
 		| "commands"
 		| "insertTextIntoTextarea"
+		| "persistentUsageData"
 	text?: string
 	payload?: any // Add a generic payload for now, can refine later
 	action?:
@@ -195,6 +196,45 @@ export interface ExtensionMessage {
 	messageTs?: number
 	context?: string
 	commands?: Command[]
+	persistentUsageData?: {
+		allWorkspaces: {
+			totalCost: number
+			totalInputTokens: number
+			totalOutputTokens: number
+			totalCacheWrites: number
+			totalCacheReads: number
+			modeBreakdown: Record<
+				string,
+				{
+					totalCost: number
+					totalInputTokens: number
+					totalOutputTokens: number
+					totalCacheWrites: number
+					totalCacheReads: number
+					taskCount: number
+				}
+			>
+		}
+		currentWorkspace: {
+			totalCost: number
+			totalInputTokens: number
+			totalOutputTokens: number
+			totalCacheWrites: number
+			totalCacheReads: number
+			modeBreakdown: Record<
+				string,
+				{
+					totalCost: number
+					totalInputTokens: number
+					totalOutputTokens: number
+					totalCacheWrites: number
+					totalCacheReads: number
+					taskCount: number
+				}
+			>
+		}
+		currentWorkspacePath: string
+	}
 }
 
 export type ExtensionState = Pick<
